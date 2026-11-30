@@ -47,6 +47,28 @@ from dataclasses_json.core import _decode_dataclass
 from dataclasses_json.core import _ExtendedEncoder as JsonEncoder
 
 from .types import *
+from .hierarchy import (
+    GLTFHierarchyError,
+    GLTFTransformError,
+    decompose_world_transform,
+    get_node_ancestors,
+    get_node_hierarchy,
+    get_node_parent,
+    get_scene_hierarchy,
+    get_scene_nodes,
+    get_scene_node_hierarchy,
+    get_scene_node_tree,
+    get_node_world_transform,
+    get_world_matrices,
+    get_world_transform,
+    get_world_transforms,
+    make_node_scene_root,
+    move_node,
+    promote_node_to_root,
+    reparent,
+    reparent_node,
+    set_node_parent,
+)
 
 __version__ = "1.15.3"
 
@@ -163,6 +185,190 @@ class GLTF2(Property):
             return None
 
         return data
+
+    # Scene hierarchy and world-transform helpers.
+
+    def get_scene_nodes(self, scene_index=None, *, scene=None):
+        """Return node indices in depth-first order for a scene."""
+
+        return get_scene_nodes(self, scene_index, scene=scene)
+
+    def get_scene_hierarchy(self, scene_index=None, *, scene=None):
+        """Return a nested node tree with world transforms for a scene."""
+
+        return get_scene_hierarchy(self, scene_index, scene=scene)
+
+    def get_scene_node_hierarchy(self, scene_index=None, *, scene=None):
+        """Alias for :meth:`get_scene_hierarchy`."""
+
+        return self.get_scene_hierarchy(scene_index, scene=scene)
+
+    def get_scene_node_tree(self, scene_index=None, *, scene=None):
+        """Alias for :meth:`get_scene_hierarchy`."""
+
+        return self.get_scene_hierarchy(scene_index, scene=scene)
+
+    def get_node_parent(self, node=None, scene_index=None, *, scene=None, node_index=None):
+        """Return a node's parent index, or ``None`` if it is a scene root."""
+
+        return get_node_parent(
+            self, node, scene_index, scene=scene, node_index=node_index
+        )
+
+    def get_node_ancestors(
+        self,
+        node=None,
+        scene_index=None,
+        *,
+        scene=None,
+        include_self=False,
+        node_index=None,
+    ):
+        """Return a node's ancestors from the scene root to its direct parent."""
+
+        return get_node_ancestors(
+            self,
+            node,
+            scene_index,
+            scene=scene,
+            include_self=include_self,
+            node_index=node_index,
+        )
+
+    def get_node_hierarchy(self, node=None, scene_index=None, *, scene=None, node_index=None):
+        """Return one node's ancestors, world transform, and direct children."""
+
+        return get_node_hierarchy(
+            self, node, scene_index, scene=scene, node_index=node_index
+        )
+
+    def get_world_transform(self, node=None, scene_index=None, *, scene=None, node_index=None):
+        """Return a node's world matrix as a column-major glTF matrix."""
+
+        return get_world_transform(
+            self, node, scene_index, scene=scene, node_index=node_index
+        )
+
+    def get_node_world_transform(self, node=None, scene_index=None, *, scene=None, node_index=None):
+        """Alias for :meth:`get_world_transform`."""
+
+        return self.get_world_transform(
+            node, scene_index, scene=scene, node_index=node_index
+        )
+
+    def get_world_transforms(self, scene_index=None, *, scene=None):
+        """Return every node's world matrix in a scene."""
+
+        return get_world_transforms(self, scene_index, scene=scene)
+
+    def get_world_matrices(self, scene_index=None, *, scene=None):
+        """Alias for :meth:`get_world_transforms`."""
+
+        return self.get_world_transforms(scene_index, scene=scene)
+
+    def reparent_node(
+        self,
+        node=None,
+        new_parent=None,
+        scene_index=None,
+        *,
+        scene=None,
+        node_index=None,
+        new_parent_index=None,
+    ):
+        """Return a transformed copy with ``node`` moved under ``new_parent``."""
+
+        if new_parent_index is not None:
+            if new_parent is not None:
+                raise TypeError(
+                    "Specify either new_parent or new_parent_index, not both."
+                )
+            new_parent = new_parent_index
+        return reparent_node(
+            self,
+            node,
+            new_parent,
+            scene_index,
+            scene=scene,
+            node_index=node_index,
+        )
+
+    def move_node(
+        self,
+        node=None,
+        new_parent=None,
+        scene_index=None,
+        *,
+        scene=None,
+        node_index=None,
+        new_parent_index=None,
+    ):
+        """Alias for :meth:`reparent_node`."""
+
+        return self.reparent_node(
+            node,
+            new_parent,
+            scene_index,
+            scene=scene,
+            node_index=node_index,
+            new_parent_index=new_parent_index,
+        )
+
+    def set_node_parent(
+        self,
+        node=None,
+        new_parent=None,
+        scene_index=None,
+        *,
+        scene=None,
+        node_index=None,
+        new_parent_index=None,
+    ):
+        """Alias for :meth:`reparent_node`."""
+
+        return self.reparent_node(
+            node,
+            new_parent,
+            scene_index,
+            scene=scene,
+            node_index=node_index,
+            new_parent_index=new_parent_index,
+        )
+
+    def make_node_scene_root(self, node=None, scene_index=None, *, scene=None, node_index=None):
+        """Return a copy with ``node`` and its subtree promoted to scene root."""
+
+        return make_node_scene_root(
+            self, node, scene_index, scene=scene, node_index=node_index
+        )
+
+    def promote_node_to_root(self, node=None, scene_index=None, *, scene=None, node_index=None):
+        """Alias for :meth:`make_node_scene_root`."""
+
+        return self.make_node_scene_root(
+            node, scene_index, scene=scene, node_index=node_index
+        )
+
+    def make_scene_root(self, node=None, scene_index=None, *, scene=None, node_index=None):
+        """Alias for :meth:`make_node_scene_root`."""
+
+        return self.make_node_scene_root(
+            node, scene_index, scene=scene, node_index=node_index
+        )
+
+    def make_root(self, node=None, scene_index=None, *, scene=None, node_index=None):
+        """Alias for :meth:`make_node_scene_root`."""
+
+        return self.make_node_scene_root(
+            node, scene_index, scene=scene, node_index=node_index
+        )
+
+    def unparent_node(self, node=None, scene_index=None, *, scene=None, node_index=None):
+        """Alias for :meth:`make_node_scene_root`."""
+
+        return self.make_node_scene_root(
+            node, scene_index, scene=scene, node_index=node_index
+        )
 
     def append_to_buffer(self, array_bytes):
         buf_bytes = bytearray(self.binary_blob())

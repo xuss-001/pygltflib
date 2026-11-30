@@ -21,6 +21,8 @@ It supports the entire specification, including materials and animations. Main f
     * [Load a binary GLB file?](#load-a-binary-glb-file)
     * [Load a binary file with an unusual extension?](#load-a-binary-file-with-an-unusual-extension)
     * [Access the first node (the objects comprising the scene) of a scene?](#access-the-first-node-the-objects-comprising-the-scene-of-a-scene)
+    * [Inspect a node hierarchy and world transforms?](#inspect-a-node-hierarchy-and-world-transforms)
+    * [Reparent a node while preserving its world transform?](#reparent-a-node-while-preserving-its-world-transform)
     * [Create a mesh?](#create-a-mesh)
     * [Convert buffers to GLB binary buffers?](#convert-buffers-to-glb-binary-buffers)
     * [Convert buffer to data uri (embedded) buffer?](#convert-buffer-to-data-uri-embedded-buffer)
@@ -113,6 +115,66 @@ node_index = current_scene.nodes[0]  # scene.nodes is the indices, not the objec
 box = gltf.nodes[node_index]
 box.matrix  # will output vertices for the box object
 ```
+
+
+#### Inspect a node hierarchy and world transforms?
+
+```python
+from pygltflib import GLTF2
+
+gltf = GLTF2().load("model.glb")
+scene_index = gltf.scene if gltf.scene is not None else 0
+
+for node_index in gltf.get_scene_nodes(scene_index):
+    node = gltf.nodes[node_index]
+    print(node_index, node.name)
+    print("  ancestors:", gltf.get_node_ancestors(node_index, scene_index))
+    print("  world:", gltf.get_world_transform(node_index, scene_index))
+
+# Nested tree with parent, children, and world_transform on every entry.
+hierarchy = gltf.get_scene_hierarchy(scene_index)
+```
+
+World transforms are returned as the 16-value, column-major matrix used by glTF.
+Node indices and scene names can both be used as references. `get_node_hierarchy`
+returns one node's ancestors, direct children, and world transform.
+
+
+#### Reparent a node while preserving its world transform?
+
+```python
+from pygltflib import GLTF2, decompose_world_transform
+
+gltf = GLTF2().load("model.glb")
+scene_index = gltf.scene if gltf.scene is not None else 0
+
+before = decompose_world_transform(
+    gltf.get_world_transform("Wheel", scene_index)
+)
+
+# Move Wheel and its subtree under Body. Use None (or make_scene_root) to promote it.
+adjusted = gltf.reparent_node("Wheel", "Body", scene_index)
+# To promote the subtree to a scene root instead:
+adjusted_as_root = gltf.make_scene_root("Wheel", scene_index)
+after = decompose_world_transform(
+    adjusted.get_world_transform("Wheel", scene_index)
+)
+
+print("position:", before["position"], after["position"])
+print("orientation:", before["orientation"], after["orientation"])
+print("scale:", before["scale"], after["scale"])
+```
+
+`reparent_node` returns a new `GLTF2` object; the original glTF and all of its
+referenced meshes, buffers, images, and other resources are left untouched.
+Every node in the adjusted scene keeps its world position, orientation, and
+scale. When a node or an ancestor path is also used by another scene, only the
+selected scene receives cloned nodes, so the other scenes remain unchanged.
+
+The operation raises `GLTFHierarchyError` for illegal moves such as creating a
+cycle or selecting a parent outside the scene, and `GLTFTransformError` when
+the destination parent's world transform is singular. Assets containing
+animations or skins are rejected because this operation bakes node transforms.
 
 
 #### Create a mesh?
